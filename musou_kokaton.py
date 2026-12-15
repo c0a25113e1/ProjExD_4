@@ -152,14 +152,14 @@ class Beam(pg.sprite.Sprite):
     """
     ビームに関するクラス
     """
-    def __init__(self, bird: Bird):
+    def __init__(self, bird: Bird,angle0=0):
         """
         ビーム画像Surfaceを生成する
         引数 bird：ビームを放つこうかとん
         """
         super().__init__()
         self.vx, self.vy = bird.dire
-        angle = math.degrees(math.atan2(-self.vy, self.vx))
+        angle = math.degrees(math.atan2(-self.vy, self.vx)) + angle0
         self.image = pg.transform.rotozoom(pg.image.load(f"fig/beam.png"), angle, 1.0)
         self.vx = math.cos(math.radians(angle))
         self.vy = -math.sin(math.radians(angle))
@@ -243,7 +243,7 @@ class Score:
     def __init__(self):
         self.font = pg.font.Font(None, 50)
         self.color = (0, 0, 255)
-        self.value = 101
+        self.value = 0
         self.image = self.font.render(f"Score: {self.value}", 0, self.color)
         self.rect = self.image.get_rect()
         self.rect.center = 100, HEIGHT-50
@@ -304,6 +304,31 @@ class EMP:
         if time.time() - self.start < 0.05:
             screen.blit(self.image, (0, 0))
 
+class NeoBeam:
+    """
+    追加機能６：弾幕
+    編集者：C0A25113 佐藤
+    Shift+Spaceを押して強めの攻撃を行なうクラス
+    """
+    def __init__(self, bird: Bird, num: int):
+        self.bird = bird
+        self.num = num
+        self.count = 0
+    def gen_beams(self):
+        if self.count >= self.num:  #numで受け取った数よりも発射数増えないように
+            return None
+
+        # 角度を計算
+        angle = 360 / self.num * self.count
+        # 360をnumで割ると一発あたりの角度が出て、それにcountかけると次の角度になる
+
+        # Beamを1発生成
+        beam = Beam(self.bird, angle)
+
+        # 発射数を1増やす
+        self.count += 1
+
+        return beam
 
 def main():
     pg.display.set_caption("真！こうかとん無双")
@@ -319,6 +344,7 @@ def main():
     emys = pg.sprite.Group()
 
     emp = None
+    neo = None #追加機能6
     tmr = 0
     clock = pg.time.Clock()
     while True:
@@ -331,12 +357,24 @@ def main():
                     bird.state = "hyper"
                     bird.hyper_life = 500
                     score.value -= 100
-                if event.key == pg.K_SPACE:
-                    beams.add(Beam(bird))
+                if event.key == pg.K_SPACE:  #追加機能6
+                    if event.mod & pg.KMOD_LSHIFT:
+                        # 左Shift + Space：連続発射を開始
+                        neo = NeoBeam(bird, 36)
+                    else:
+                        # Spaceのみ：通常の弾を発射
+                        beams.add(Beam(bird))
                 if event.key == pg.K_e:
                     if score.value > 20:
                         score.value -= 20
                         emp = EMP(emys, bombs)
+        # 追加機能6：弾幕の発射
+        if neo is not None and tmr % 2 == 0: #存在しているか、5フレームごとか
+            beam = neo.gen_beams()
+            if beam is None:
+                neo = None
+            else:
+                beams.add(beam)
         screen.blit(bg_img, [0, 0])
 
         if tmr%200 == 0:  # 200フレームに1回，敵機を出現させる
