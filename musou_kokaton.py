@@ -252,6 +252,28 @@ class Score:
         self.image = self.font.render(f"Score: {self.value}", 0, self.color)
         screen.blit(self.image, self.rect)
 
+class Shield(pg.sprite.Sprite):#追加機能5「防御壁」
+    def __init__(self,bird:Bird,life:int):
+        super().__init__()
+
+        self.image = pg.Surface((20,bird.rect.height*2))
+        self.image.set_colorkey((0, 0, 0))
+        pg.draw.rect(self.image,(0,0,255),(0,0,20,bird.rect.height*2))
+        vx, vy = bird.dire
+        angle = math.degrees(math.atan2(-vy, vx))
+        self.image = pg.transform.rotozoom(self.image, angle, 1.0)
+        self.image.set_colorkey((0, 0, 0))
+        self.rect = self.image.get_rect()
+        self.rect.centerx = bird.rect.centerx + bird.rect.width * vx
+        self.rect.centery = bird.rect.centery + bird.rect.height * vy
+        self.life = life
+
+
+    def update(self):
+    
+        self.life -= 1
+        if self.life < 0:
+            self.kill()
 
 class Life():
     """
@@ -347,6 +369,7 @@ def main():
     neo = None #追加機能6
     tmr = 0
     clock = pg.time.Clock()
+    shields = pg.sprite.Group()#追加機能5「防御壁」：グループクラス
     while True:
         key_lst = pg.key.get_pressed()
         for event in pg.event.get():
@@ -368,6 +391,9 @@ def main():
                     if score.value > 20:
                         score.value -= 20
                         emp = EMP(emys, bombs)
+                if event.key == pg.K_s and score.value > 50 and len(shields) == 0:#追加機能5「防御壁」：イベント処理
+                    shields.add(Shield(bird, 400))
+                    score.value -= 50
         # 追加機能6：弾幕の発射
         if neo is not None and tmr % 2 == 0: #存在しているか、5フレームごとか
             beam = neo.gen_beams()
@@ -375,6 +401,7 @@ def main():
                 neo = None
             else:
                 beams.add(beam)
+            
         screen.blit(bg_img, [0, 0])
 
         if tmr%200 == 0:  # 200フレームに1回，敵機を出現させる
@@ -412,6 +439,11 @@ def main():
                 exps.add(Explosion(bomb, 50))  # 爆発エフェクト
 
 
+        for bomb in pg.sprite.groupcollide(bombs, shields, True, False).keys():
+            exps.add(Explosion(bomb, 50))   
+
+        shields.update()
+        shields.draw(screen)
         bird.update(key_lst, screen)
         beams.update()
         beams.draw(screen)
