@@ -136,6 +136,7 @@ class Bomb(pg.sprite.Sprite):
         self.rect.centerx = emy.rect.centerx
         self.rect.centery = emy.rect.centery+emy.rect.height//2
         self.speed = 6
+        self.state = "normal"  # 爆弾の状態（通常/EMP無効化）
 
     def update(self):
         """
@@ -275,6 +276,33 @@ class Life():
             rct.center = (WIDTH-50 - 50*i, HEIGHT-50)
             screen.blit(self.surface, rct)
 
+class EMP:
+    """
+    電磁パルスに関するクラス
+    """
+    def __init__(self, emys: pg.sprite.Group, bombs: pg.sprite.Group):
+        """
+        電磁パルスを発動する
+        引数 emys：敵機のGroup
+        引数 bombs：爆弾のGroup
+        """
+        for emy in emys:  # 敵機を無効化する
+            emy.interval = float("inf")  # 爆弾投下できなくする
+            emy.image = pg.transform.laplacian(emy.image)  # 見た目を変更
+        for bomb in bombs:   # 爆弾を無効化する
+            bomb.speed /= 2
+            bomb.state = "inactive"
+        self.image = pg.Surface((WIDTH, HEIGHT))  # 電磁パルスの見た目
+        self.image.fill((255, 255, 0))
+        self.image.set_alpha(50)
+        self.start = time.time()
+
+    def draw(self, screen: pg.Surface):
+        """
+        電磁パルスの発動エフェクトを表示する
+        """
+        if time.time() - self.start < 0.05:
+            screen.blit(self.image, (0, 0))
 
 
 def main():
@@ -290,6 +318,7 @@ def main():
     exps = pg.sprite.Group()
     emys = pg.sprite.Group()
 
+    emp = None
     tmr = 0
     clock = pg.time.Clock()
     while True:
@@ -304,6 +333,10 @@ def main():
                     score.value -= 100
                 if event.key == pg.K_SPACE:
                     beams.add(Beam(bird))
+                if event.key == pg.K_e:
+                    if score.value > 20:
+                        score.value -= 20
+                        emp = EMP(emys, bombs)
         screen.blit(bg_img, [0, 0])
 
         if tmr%200 == 0:  # 200フレームに1回，敵機を出現させる
@@ -324,6 +357,8 @@ def main():
             score.value += 1  # 1点アップ
 
         for bomb in pg.sprite.spritecollide(bird, bombs, True):  # こうかとんと衝突した爆弾リスト
+            if bomb.state == "inactive":  # 爆弾が起爆せず消滅する状態
+                continue
             # 無敵処理
             if bird.state == "hyper":
                 exps.add(Explosion(bomb, 50))  # 爆発エフェクト
@@ -350,6 +385,12 @@ def main():
         exps.draw(screen)
         score.update(screen)
         life.update(screen)
+
+        if emp is not None:
+            emp.draw(screen)
+            if time.time() - emp.start >= 0.05:
+                emp = None
+
         pg.display.update()
         tmr += 1
         clock.tick(50)
