@@ -234,6 +234,37 @@ class Enemy(pg.sprite.Sprite):
         self.rect.move_ip(self.vx, self.vy)
 
 
+class Gravity(pg.sprite.Sprite):  # 追加課題２
+    """
+    重力場に関するクラス
+    """
+    def __init__(self, life: int):
+        """
+        重力場のSurfaceを生成する
+        引数 life：重力場の発動時間
+        """
+        super().__init__()
+
+        # 画面全体を覆うSurfaceを生成する
+        self.image = pg.Surface((WIDTH, HEIGHT))
+
+        # 黒い矩形を描画し、透明度を設定する
+        pg.draw.rect(self.image, (0, 0, 0), (0, 0, WIDTH, HEIGHT))
+        self.image.set_alpha(128)
+        self.rect = self.image.get_rect()
+        self.life = life
+
+    def update(self) -> None:
+        """
+        重力場の残り時間を減らし、時間切れになったら削除する
+        """
+        self.life -= 1
+
+        # 残り時間が0未満になったら重力場を削除する
+        if self.life < 0:
+            self.kill()
+
+
 class Score:
     """
     打ち落とした爆弾，敵機の数をスコアとして表示するクラス
@@ -287,7 +318,7 @@ class Life():
         self.surface.set_colorkey((0, 0, 0))
         points = [
             (16*math.sin(t/100)**3 + 20,
-             -(13*math.cos(t/100)-5*math.cos(2*t/100)-2*math.cos(3*t/100)-math.cos(4*t/100)) + 20
+            -(13*math.cos(t/100)-5*math.cos(2*t/100)-2*math.cos(3*t/100)-math.cos(4*t/100)) + 20
             ) for t in range(0, 628)
         ]
         pg.draw.polygon(self.surface, (255, 0, 0), points)
@@ -364,6 +395,7 @@ def main():
     beams = pg.sprite.Group()
     exps = pg.sprite.Group()
     emys = pg.sprite.Group()
+    gravities = pg.sprite.Group()  # 追加課題２: 重力場を管理するGroup
 
     emp = None
     neo = None #追加機能6
@@ -394,14 +426,20 @@ def main():
                 if event.key == pg.K_s and score.value > 50 and len(shields) == 0:#追加機能5「防御壁」：イベント処理
                     shields.add(Shield(bird, 400))
                     score.value -= 50
+                # 追加課題２: Enterキーが押されたとき、スコアが200点より大きければ重力場を発動する
+                if event.key == pg.K_RETURN:
+                    if score.value >= 200:
+                        gravities.add(Gravity(400))
+                        score.value -= 200
         # 追加機能6：弾幕の発射
-        if neo is not None and tmr % 2 == 0: #存在しているか、5フレームごとか
+        if neo is not None and tmr % 2 == 0: #存在しているか、2フレームごとか
             beam = neo.gen_beams()
             if beam is None:
                 neo = None
             else:
                 beams.add(beam)
             
+
         screen.blit(bg_img, [0, 0])
 
         if tmr%200 == 0:  # 200フレームに1回，敵機を出現させる
@@ -420,6 +458,15 @@ def main():
         for bomb in pg.sprite.groupcollide(bombs, beams, True, True).keys():  # ビームと衝突した爆弾リスト
             exps.add(Explosion(bomb, 50))  # 爆発エフェクト
             score.value += 1  # 1点アップ
+
+        # 追加課題２: 重力場に触れた爆弾を撃ち落とし、爆発エフェクトを追加する
+        for gravity in gravities:  
+            for bomb in pg.sprite.spritecollide(gravity, bombs, True):
+                exps.add(Explosion(bomb, 50))
+
+            # 追加課題２: 重力場に触れた敵機を撃ち落とし、爆発エフェクトを追加する
+            for emy in pg.sprite.spritecollide(gravity, emys, True):
+                exps.add(Explosion(emy, 100))
 
         for bomb in pg.sprite.spritecollide(bird, bombs, True):  # こうかとんと衝突した爆弾リスト
             if bomb.state == "inactive":  # 爆弾が起爆せず消滅する状態
@@ -453,6 +500,7 @@ def main():
         bombs.draw(screen)
         exps.update()
         exps.draw(screen)
+        gravities.update()  # 追加課題２: 重力場の残り時間を更新する
         score.update(screen)
         life.update(screen)
 
@@ -460,6 +508,7 @@ def main():
             emp.draw(screen)
             if time.time() - emp.start >= 0.05:
                 emp = None
+        gravities.draw(screen)  # 追加課題２: 重力場を画面に描画する
 
         pg.display.update()
         tmr += 1
