@@ -248,7 +248,20 @@ class NeoBeam:
     編集者：C0A25113 佐藤
     Shift+Spaceを押して強めの攻撃を行なうクラス
     """
-    def __init__(self, bird: Bird, nu　        beam = Beam(self.bird, angle)
+    def __init__(self, bird: Bird, num: int):
+        self.bird = bird
+        self.num = num
+        self.count = 0
+    def gen_beams(self):
+        if self.count >= self.num:  #numで受け取った数よりも発射数増えないように
+            return None
+
+        # 角度を計算
+        angle = 360 / self.num * self.count
+        # 360をnumで割ると一発あたりの角度が出て、それにcountかけると次の角度になる
+
+        # Beamを1発生成
+        beam = Beam(self.bird, angle)
 
         # 発射数を1増やす
         self.count += 1
