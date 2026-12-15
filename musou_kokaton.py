@@ -254,8 +254,8 @@ class EMP:
         引数 bombs：爆弾のGroup
         """
         for emy in emys:  # 敵機を無効化する
-            emy.interval = float("inf")
-            emy.image = pg.transform.laplacian(emy.image)
+            emy.interval = float("inf")  # 爆弾投下できなくする
+            emy.image = pg.transform.laplacian(emy.image)  # 見た目を変更
         for bomb in bombs:   # 爆弾を無効化する
             bomb.speed /= 2
             bomb.state = "inactive"
