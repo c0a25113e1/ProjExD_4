@@ -141,14 +141,14 @@ class Beam(pg.sprite.Sprite):
     """
     ビームに関するクラス
     """
-    def __init__(self, bird: Bird):
+    def __init__(self, bird: Bird,angle0=0):
         """
         ビーム画像Surfaceを生成する
         引数 bird：ビームを放つこうかとん
         """
         super().__init__()
         self.vx, self.vy = bird.dire
-        angle = math.degrees(math.atan2(-self.vy, self.vx))
+        angle = math.degrees(math.atan2(-self.vy, self.vx)) + angle0
         self.image = pg.transform.rotozoom(pg.image.load(f"fig/beam.png"), angle, 1.0)
         self.vx = math.cos(math.radians(angle))
         self.vy = -math.sin(math.radians(angle))
@@ -242,6 +242,19 @@ class Score:
         screen.blit(self.image, self.rect)
 
 
+class NeoBeam:
+    """
+    追加機能６：弾幕
+    編集者：C0A25113 佐藤
+    Shift+Spaceを押して強めの攻撃を行なうクラス
+    """
+    def __init__(self, bird: Bird, nu　        beam = Beam(self.bird, angle)
+
+        # 発射数を1増やす
+        self.count += 1
+
+        return beam
+
 def main():
     pg.display.set_caption("真！こうかとん無双")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -254,6 +267,7 @@ def main():
     exps = pg.sprite.Group()
     emys = pg.sprite.Group()
 
+    neo = None #追加機能6
     tmr = 0
     clock = pg.time.Clock()
     while True:
@@ -261,8 +275,20 @@ def main():
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return 0
-            if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-                beams.add(Beam(bird))
+            if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:  #追加機能6
+                if event.mod & pg.KMOD_LSHIFT:
+                    # 左Shift + Space：連続発射を開始
+                    neo = NeoBeam(bird, 36)
+                else:
+                    # Spaceのみ：通常の弾を発射
+                    beams.add(Beam(bird))
+        # 追加機能6：弾幕の発射
+        if neo is not None and tmr % 2 == 0: #存在しているか、5フレームごとか
+            beam = neo.gen_beams()
+            if beam is None:
+                neo = None
+            else:
+                beams.add(beam)
         screen.blit(bg_img, [0, 0])
 
         if tmr%200 == 0:  # 200フレームに1回，敵機を出現させる
